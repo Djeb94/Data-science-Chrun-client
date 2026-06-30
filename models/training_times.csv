@@ -1,0 +1,5 @@
+,Training_Time_sec
+Logistic Regression,0.039
+Random Forest,0.234
+XGBoost,0.234
+MLP (Deep Learning),0.32

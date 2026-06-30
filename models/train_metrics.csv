@@ -1,0 +1,5 @@
+,Accuracy,F1,Recall,Precision,ROC-AUC
+Logistic Regression,0.7007,0.7006,0.7001,0.701,0.7683
+Random Forest,1.0,1.0,1.0,1.0,1.0
+XGBoost,1.0,1.0,1.0,1.0,1.0
+MLP (Deep Learning),0.713,0.7256,0.7589,0.6951,0.7857

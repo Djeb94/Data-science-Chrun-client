@@ -4,6 +4,7 @@ import joblib
 import os
 import json
 import warnings
+import time
 warnings.filterwarnings('ignore')
 
 from sklearn.linear_model import LogisticRegression
@@ -91,14 +92,65 @@ def main():
     # Entraînement final sur tout le train set
     print("\n=== Entraînement final ===")
     trained_models = {}
+    training_times = {}
+
     for name, model in models.items():
-        print(f"Entraînement : {name}...")
+
+        print(f"\nEntraînement : {name}")
+
+        start = time.perf_counter()
+
         model.fit(X_train_res, y_train_res)
+
+        end = time.perf_counter()
+
+        elapsed = round(end - start, 3)
+
+        training_times[name] = elapsed
+
+        print(f"Temps d'entraînement : {elapsed:.3f} sec")
+
         trained_models[name] = model
-        safe_name = name.lower().replace(' ', '_').replace('(', '').replace(')', '')
-        joblib.dump(model, os.path.join(MODELS_PATH, f'{safe_name}.pkl'))
+
+        safe_name = (
+            name.lower()
+            .replace(" ", "_")
+            .replace("(", "")
+            .replace(")", "")
+        )
+
+        joblib.dump(
+            model,
+            os.path.join(MODELS_PATH, f"{safe_name}.pkl")
+        )
 
     # 6. Évaluation sur le test set
+    print("\n=== Évaluation sur le Train Set ===")
+
+    train_results = {}
+
+    for name, model in trained_models.items():
+
+        y_pred_train = model.predict(X_train_res)
+
+        y_proba_train = model.predict_proba(X_train_res)[:, 1]
+
+        train_results[name] = {
+            "Accuracy": round(accuracy_score(y_train_res, y_pred_train), 4),
+            "F1": round(f1_score(y_train_res, y_pred_train), 4),
+            "Recall": round(recall_score(y_train_res, y_pred_train), 4),
+            "Precision": round(precision_score(y_train_res, y_pred_train), 4),
+            "ROC-AUC": round(roc_auc_score(y_train_res, y_proba_train), 4),
+        }
+
+    train_df = pd.DataFrame(train_results).T
+
+    print(train_df)
+
+    train_df.to_csv(
+        os.path.join(MODELS_PATH, "train_metrics.csv")
+    )
+
     print("\n=== Évaluation sur le Test Set ===")
     test_results = {}
     for name, model in trained_models.items():
@@ -115,6 +167,37 @@ def main():
     test_df = pd.DataFrame(test_results).T
     print(test_df)
     test_df.to_csv(os.path.join(MODELS_PATH, 'test_metrics.csv'))
+
+    training_df = pd.DataFrame.from_dict(
+    training_times,
+    orient="index",
+    columns=["Training_Time_sec"]
+    )
+
+    training_df.to_csv(
+        os.path.join(MODELS_PATH, "training_times.csv")
+    )
+
+    print("\nTemps d'entraînement")
+
+    print(training_df)
+
+    print("\n==============================")
+    print("Comparaison Train / Test")
+    print("==============================")
+
+    comparison_df = pd.DataFrame({
+        "Recall_Train": train_df["Recall"],
+        "Recall_Test": test_df["Recall"],
+        "F1_Train": train_df["F1"],
+        "F1_Test": test_df["F1"]
+    })
+
+    print(comparison_df.round(4))
+
+    comparison_df.to_csv(
+        os.path.join(MODELS_PATH, "train_test_comparison.csv")
+    )
 
     # Sélection du meilleur modèle
     best_name = test_df['Recall'].idxmax()

@@ -158,7 +158,12 @@ elif page == "Modeles":
 
     cv_metrics, test_metrics = get_metrics()
 
-    tab1, tab2, tab3 = st.tabs(["Cross-Validation", "Test Set", "Graphiques"])
+    tab1, tab2, tab3, tab4 = st.tabs([
+    "Cross-Validation",
+    "Test Set",
+    "Graphiques",
+    "Analyse RNCP"
+])
 
     with tab1:
         if not cv_metrics.empty:
@@ -188,6 +193,93 @@ elif page == "Modeles":
             st.subheader("SHAP - Importance des variables")
             with open(shap_path, 'rb') as f:
                 st.image(f.read(), caption="Impact de chaque variable sur la prédiction", width=900)
+
+    with tab4:
+        st.title("Analyse RNCP")
+        st.subheader("Vérification du surapprentissage")
+
+        if os.path.exists(os.path.join(MODELS_PATH, "train_test_comparison.csv")):
+            comparison = pd.read_csv(
+                os.path.join(MODELS_PATH, "train_test_comparison.csv"),
+                index_col=0
+            )
+
+            st.dataframe(comparison.round(3), use_container_width=True)
+
+            fig = px.bar(
+                comparison.reset_index(),
+                x="index",
+                y=["Recall_Train", "Recall_Test"],
+                barmode="group",
+                title="Comparaison Train / Test"
+            )
+
+            st.plotly_chart(fig, use_container_width=True)
+
+            st.info(
+                "Les performances du Random Forest restent proches entre le train "
+                "et le test. La validation croisée confirme une bonne capacité "
+                "de généralisation malgré un léger surapprentissage des modèles "
+                "à base d'arbres."
+            )
+
+        st.divider()
+        st.subheader("Écoresponsabilité")
+
+        if os.path.exists(os.path.join(MODELS_PATH, "training_times.csv")):
+
+            training = pd.read_csv(
+                os.path.join(MODELS_PATH, "training_times.csv"),
+                index_col=0
+            )
+
+            test = pd.read_csv(
+                os.path.join(MODELS_PATH, "test_metrics.csv"),
+                index_col=0
+            )
+
+            eco = training.join(test["Recall"])
+            st.dataframe(eco.round(3), use_container_width=True)
+
+            fig2 = px.scatter(
+                eco.reset_index(),
+                x="Training_Time_sec",
+                y="Recall",
+                text="index",
+                title="Compromis performance / coût de calcul"
+            )
+
+            fig2.update_traces(textposition="top center")
+
+            st.plotly_chart(fig2, use_container_width=True)
+
+            st.success(
+                "Le Random Forest présente le meilleur compromis entre "
+                "performance prédictive et coût de calcul. Le MLP nécessite "
+                "davantage de ressources sans amélioration significative du recall."
+            )
+
+        st.divider()
+
+        st.subheader("Limites du modèle")
+
+        st.metric("Clients du jeu de test", "2 000")
+
+        st.warning(
+            """
+        ### Interprétation métier
+
+        Le jeu de test contient **2 000 clients**.
+
+        Le modèle a été optimisé pour privilégier le **Recall (~81 %)** plutôt que la précision.
+
+        Avec une **Precision d'environ 24 %**, il génère volontairement un nombre important d'alertes afin de détecter la majorité des clients susceptibles de quitter l'entreprise.
+
+        Dans un contexte CRM, ce compromis est assumé : contacter inutilement certains clients coûte généralement moins cher que perdre un client réellement à risque.
+
+        Cette stratégie permet donc de maximiser les actions de rétention tout en limitant le risque de laisser partir un client à forte valeur.
+            """
+        )
 
 
 # PAGE 4 : Simulateur
